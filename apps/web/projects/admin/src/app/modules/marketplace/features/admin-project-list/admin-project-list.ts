@@ -1,5 +1,5 @@
-import { httpResource } from '@angular/common/http';
-import { Component, computed, signal } from '@angular/core';
+import { HttpClient, httpResource } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,8 +14,12 @@ import { IAdminListPage, IAdminProjectListItem, IApiSuccess } from '@/app/shared
   imports: [MatButtonModule, MatCardModule, MatIconModule, MatPaginatorModule, MatTableModule, RouterLink]
 })
 export default class AdminProjectList {
+  private readonly http = inject(HttpClient);
+
   protected readonly page = signal(1);
   protected readonly pageSize = signal(20);
+  protected readonly isExporting = signal(false);
+  protected readonly exportError = signal('');
   protected readonly displayedColumns = ['innovator', 'contact', 'title', 'status', 'consent', 'updatedAt', 'actions'];
 
   protected readonly projectsResource = httpResource<IApiSuccess<IAdminListPage<IAdminProjectListItem>>>(() => {
@@ -41,5 +45,27 @@ export default class AdminProjectList {
 
   protected statusLabel(value: string): string {
     return humanizeToken(value);
+  }
+
+  protected exportAllSubmissions(): void {
+    if (this.isExporting()) return;
+    this.isExporting.set(true);
+    this.exportError.set('');
+
+    this.http.get('/admin/innovators/export.xlsx', { responseType: 'blob' }).subscribe({
+      next: (file) => {
+        const url = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'innovateurs-fif.xlsx';
+        link.click();
+        URL.revokeObjectURL(url);
+        this.isExporting.set(false);
+      },
+      error: () => {
+        this.exportError.set('Export impossible. Vérifiez votre connexion et vos droits administrateur, puis réessayez.');
+        this.isExporting.set(false);
+      }
+    });
   }
 }
